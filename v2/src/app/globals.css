@@ -1,0 +1,310 @@
+@import "tailwindcss";
+
+/* ============================================================
+   Lean Commerce Core — Design System
+   Two contexts: "brand" (public marketing) and "app" (workspace).
+   Fresh token set; no code copied from any prior project.
+   ============================================================ */
+
+:root {
+  /* Brand / marketing */
+  --brand-bg: #fbf9f4;
+  --brand-ink: #16232b;
+  --brand-muted: #5a6470;
+  --brand-line: rgba(210, 200, 184, 0.6);
+  --brand-teal: #2fbfa0;
+  --brand-indigo: #4f46e5;
+  --brand-indigo-soft: #eceafe;
+  --brand-amber: #f59e0b;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  /* App / workspace (light) */
+  --app-bg: #f4f5fa;
+  --app-surface: #ffffff;
+  --app-ink: #1d2433;
+  --app-muted: #667085;
+  --app-line: #e3e6ef;
+  --app-primary: #4f46e5;
+  --app-primary-ink: #ffffff;
+  --app-accent: #eef0ff;
+  --app-success: #0f9d6e;
+  --app-success-soft: #e6f7f0;
+  --app-warning: #b45309;
+  --app-warning-soft: #fdf3e2;
+  --app-danger: #d92d20;
+  --app-danger-soft: #fdecea;
+  --app-radius: 12px;
+  --app-radius-sm: 8px;
+  --app-shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+:root[data-theme="dark"] {
+  --app-bg: #0f1420;
+  --app-surface: #161c2b;
+  --app-ink: #e7ebf3;
+  --app-muted: #98a2b3;
+  --app-line: #2a3346;
+  --app-primary: #6366f1;
+  --app-accent: #232a3d;
+  --app-success: #34d399;
+  --app-success-soft: #123528;
+  --app-warning: #fbbf24;
+  --app-warning-soft: #3a2c12;
+  --app-danger: #f87171;
+  --app-danger-soft: #3a1a1a;
+  --app-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+* {
+  box-sizing: border-box;
+  border-color: var(--app-line);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───── Brand helpers ───── */
+.brand-gradient {
+  background-color: #fbf9f4;
+  background-image:
+    radial-gradient(ellipse 70% 55% at 12% 6%, rgba(79, 70, 229, 0.1), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 88% 10%, rgba(47, 191, 160, 0.12), transparent 58%),
+    radial-gradient(ellipse 70% 50% at 50% 46%, rgba(236, 234, 254, 0.5), transparent 66%);
+}
+
+.glass-bar {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 30px rgba(22, 35, 43, 0.08);
+}
+
+.soft-card {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--brand-line);
+  box-shadow: 0 4px 22px rgba(22, 35, 43, 0.05);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.soft-card:hover {
+  border-color: rgba(79, 70, 229, 0.4);
+  box-shadow: 0 14px 36px rgba(79, 70, 229, 0.1);
+  transform: translateY(-2px);
+}
+
+.text-gradient {
+  background: linear-gradient(115deg, #4f46e5 0%, #6366f1 50%, #2fbfa0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ───── App shell ───── */
+.app-grid {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-rows: 52px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--app-bg);
+}
+.app-rail {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  background: var(--app-surface);
+  border-right: 1px solid var(--app-line);
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 12px;
+}
+.app-bar {
+  grid-column: 2;
+  grid-row: 1;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.app-main {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 24px 28px 40px;
+}
+@media (max-width: 960px) {
+  .app-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 52px minmax(0, 1fr);
+  }
+  .app-rail {
+    display: none;
+  }
+  .app-bar,
+  .app-main {
+    grid-column: 1;
+  }
+}
+
+/* ───── Primitives ───── */
+.surface {
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-shadow);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--app-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: filter 140ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.btn-sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.btn-primary {
+  background: var(--app-primary);
+  color: var(--app-primary-ink);
+}
+.btn-primary:hover {
+  filter: brightness(1.07);
+}
+.btn-outline {
+  background: var(--app-surface);
+  color: var(--app-ink);
+  border: 1px solid var(--app-line);
+}
+.btn-outline:hover {
+  background: var(--app-accent);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--app-muted);
+  border: 1px solid transparent;
+}
+.btn-ghost:hover {
+  background: var(--app-accent);
+  color: var(--app-ink);
+}
+.btn-danger {
+  background: var(--app-danger-soft);
+  color: var(--app-danger);
+  border: 1px solid var(--app-danger);
+}
+
+.field {
+  width: 100%;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-radius-sm);
+  padding: 8px 11px;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.field:focus {
+  border-color: var(--app-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-primary) 18%, transparent);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  line-height: 1.4;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.data-table thead th {
+  background: var(--app-accent);
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--app-line);
+  white-space: nowrap;
+}
+.data-table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--app-line);
+  color: var(--app-ink);
+  vertical-align: middle;
+}
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.data-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--app-accent) 55%, transparent);
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--app-line);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

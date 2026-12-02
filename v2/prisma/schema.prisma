@@ -1,0 +1,373 @@
+// Lean Commerce Core — Prisma schema (MySQL)
+// Trimmed feature set: identity/RBAC, catalog, orders, invoices, wallet,
+// client services, support tickets, notifications, settings.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProductStatus {
+  ACTIVE
+  DRAFT
+  ARCHIVED
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+  ONCE
+}
+
+enum OrderStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum ServiceStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  UNPAID
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum MovementType {
+  CREDIT
+  DEBIT
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum TicketStatus {
+  OPEN
+  AWAITING_REPLY
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum SenderType {
+  USER
+  ADMIN
+  SYSTEM
+}
+
+// ─────────────────────── Identity & RBAC ───────────────────────
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String?
+  role         UserRole   @default(USER)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  sessions         Session[]
+  orders           Order[]
+  clientServices   ClientService[]
+  invoices         Invoice[]
+  balanceMovements BalanceMovement[]
+  tickets          Ticket[]
+  ticketMessages   TicketMessage[]
+  notifications    Notification[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ─────────────────────── Catalog ───────────────────────
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  sortOrder Int       @default(0)
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          String        @id @default(cuid())
+  categoryId  String?
+  name        String
+  slug        String        @unique
+  description String?       @db.Text
+  imageUrl    String?
+  status      ProductStatus @default(DRAFT)
+  featured    Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  category       Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  packages       ProductPackage[]
+  orderItems     OrderItem[]
+  clientServices ClientService[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+model ProductPackage {
+  id           String       @id @default(cuid())
+  productId    String
+  name         String
+  priceCents   BigInt
+  currency     String       @default("USD")
+  billingCycle BillingCycle @default(MONTHLY)
+  features     Json?
+  isPopular    Boolean      @default(false)
+  sortOrder    Int          @default(0)
+
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems     OrderItem[]
+  clientServices ClientService[]
+
+  @@index([productId])
+  @@map("product_packages")
+}
+
+// ─────────────────────── Orders ───────────────────────
+
+model Order {
+  id         String      @id @default(cuid())
+  reference  String      @unique
+  userId     String
+  status     OrderStatus @default(PENDING)
+  totalCents BigInt
+  currency   String      @default("USD")
+  notes      String?     @db.Text
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items          OrderItem[]
+  clientServices ClientService[]
+  invoices       Invoice[]
+
+  @@index([userId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String @id @default(cuid())
+  orderId        String
+  productId      String
+  packageId      String?
+  quantity       Int    @default(1)
+  unitPriceCents BigInt
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  package ProductPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model ClientService {
+  id           String        @id @default(cuid())
+  orderId      String
+  userId       String
+  productId    String
+  packageId    String?
+  cycle        BillingCycle
+  status       ServiceStatus @default(PENDING)
+  activatedAt  DateTime?
+  nextDueAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  package ProductPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("client_services")
+}
+
+// ─────────────────────── Billing & Wallet ───────────────────────
+
+model Invoice {
+  id            String        @id @default(cuid())
+  invoiceNumber String        @unique
+  userId        String
+  orderId       String?
+  subtotalCents BigInt
+  taxCents      BigInt        @default(0)
+  totalCents    BigInt
+  currency      String        @default("USD")
+  status        InvoiceStatus @default(UNPAID)
+  dueAt         DateTime?
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order         Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  items         InvoiceItem[]
+  paymentEvents PaymentEvent[]
+
+  @@index([userId])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String @id @default(cuid())
+  invoiceId   String
+  description String
+  amountCents BigInt
+  quantity    Int    @default(1)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model BalanceMovement {
+  id          String       @id @default(cuid())
+  userId      String
+  type        MovementType
+  amountCents BigInt
+  currency    String       @default("USD")
+  reference   String?
+  description String?
+  createdAt   DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("balance_movements")
+}
+
+model PaymentEvent {
+  id          String        @id @default(cuid())
+  gateway     String
+  invoiceId   String?
+  amountCents BigInt
+  currency    String        @default("USD")
+  status      PaymentStatus @default(INITIATED)
+  reference   String?
+  createdAt   DateTime      @default(now())
+
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+  @@map("payment_events")
+}
+
+// ─────────────────────── Support ───────────────────────
+
+model Ticket {
+  id           String         @id @default(cuid())
+  ticketNumber String         @unique
+  userId       String
+  subject      String
+  status       TicketStatus   @default(OPEN)
+  priority     TicketPriority @default(MEDIUM)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages TicketMessage[]
+
+  @@index([userId])
+  @@map("tickets")
+}
+
+model TicketMessage {
+  id         String     @id @default(cuid())
+  ticketId   String
+  senderId   String?
+  senderType SenderType
+  body       String     @db.Text
+  createdAt  DateTime   @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender User?  @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@map("ticket_messages")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  title     String
+  body      String    @db.Text
+  href      String?
+  read      Boolean   @default(false)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("notifications")
+}
+
+// ─────────────────────── System ───────────────────────
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
