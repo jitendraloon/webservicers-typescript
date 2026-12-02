@@ -148,11 +148,9 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error("[auth/login] Database or session error:", error);
-    const detail = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
       {
         error: "Unable to process login at this time.",
-        detail: detail,
       },
       { status: 500 }
     );

@@ -66,20 +66,29 @@ export async function POST(
       );
     }
 
-    // Verify HMAC signature if gateway has a webhookSecret configured and signature header is sent
+    // Verify HMAC signature whenever the gateway has a webhook secret configured.
+    // A missing signature header is rejected (fail-closed) instead of skipping verification.
     const sigHeader =
       request.headers.get("x-webhook-signature") ??
       request.headers.get("x-signature");
 
-    if (gw.configEnc && sigHeader) {
+    if (gw.configEnc) {
       try {
         const cfg = JSON.parse(decrypt(gw.configEnc)) as { webhookSecret?: string };
         if (cfg.webhookSecret) {
+          if (!sigHeader) {
+            return NextResponse.json(
+              { ok: false, error: "Missing webhook signature." },
+              { status: 401 }
+            );
+          }
           const expected = crypto
             .createHmac("sha256", cfg.webhookSecret)
             .update(rawText)
             .digest("hex");
-          if (sigHeader !== expected) {
+          const a = Buffer.from(sigHeader, "utf8");
+          const b = Buffer.from(expected, "utf8");
+          if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
             return NextResponse.json(
               { ok: false, error: "Invalid webhook signature." },
               { status: 401 }
@@ -95,6 +104,16 @@ export async function POST(
     }
 
     const result = await db.$transaction(async (tx) => {
+      // Idempotency: ignore duplicate deliveries that carry the same gateway event id.
+      if (data.eventId) {
+        const duplicate = await tx.paymentEvent.findFirst({
+          where: { gatewaySlug, gatewayEventId: data.eventId },
+        });
+        if (duplicate) {
+          return duplicate;
+        }
+      }
+
       let paymentEvent = data.paymentEventId
         ? await tx.paymentEvent.findUnique({ where: { id: data.paymentEventId } })
         : null;

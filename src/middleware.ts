@@ -42,7 +42,6 @@ function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.includes(pathname)) return true;
   if (pathname.startsWith("/api/install/")) return true;
   if (pathname.startsWith("/api/cron/")) return true;
-  if (PUBLIC_PATHS.includes(pathname)) return true;
   if (pathname.startsWith("/blog/")) return true;
   if (pathname.startsWith("/pages/")) return true;
   if (pathname.startsWith("/_next/")) return true;

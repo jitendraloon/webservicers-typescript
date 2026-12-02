@@ -63,32 +63,27 @@ export async function POST(request: NextRequest) {
     }
 
     if (gateway === "wallet") {
-      const movements = await db.balanceMovement.findMany({
-        where: { userId: invoice.userId, currency: invoice.currency },
-        select: { type: true, amountCents: true },
-      });
-
-      let balanceCents = BigInt(0);
-      for (const m of movements) {
-        balanceCents =
-          m.type === "CREDIT"
-            ? balanceCents + m.amountCents
-            : balanceCents - m.amountCents;
-      }
-
-      if (balanceCents < invoice.totalCents) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "Insufficient wallet balance.",
-            balanceCents: Number(balanceCents),
-            requiredCents: Number(invoice.totalCents),
-          },
-          { status: 400 }
-        );
-      }
-
       const result = await db.$transaction(async (tx) => {
+        // Lock the user row so concurrent checkouts cannot overdraw the wallet (TOCTOU fix).
+        await tx.$queryRaw`SELECT id FROM users WHERE id = ${invoice.userId} FOR UPDATE`;
+
+        const movements = await tx.balanceMovement.findMany({
+          where: { userId: invoice.userId, currency: invoice.currency },
+          select: { type: true, amountCents: true },
+        });
+
+        let balanceCents = BigInt(0);
+        for (const m of movements) {
+          balanceCents =
+            m.type === "CREDIT"
+              ? balanceCents + m.amountCents
+              : balanceCents - m.amountCents;
+        }
+
+        if (balanceCents < invoice.totalCents) {
+          return { ok: false as const, balanceCents };
+        }
+
         const movement = await tx.balanceMovement.create({
           data: {
             userId: invoice.userId,
@@ -116,8 +111,20 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        return { movement, invoice: updatedInvoice };
+        return { ok: true as const, movement, invoice: updatedInvoice, balanceCents };
       });
+
+      if (!result.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Insufficient wallet balance.",
+            balanceCents: Number(result.balanceCents),
+            requiredCents: Number(invoice.totalCents),
+          },
+          { status: 400 }
+        );
+      }
 
       await writeAuditLog({
         actorType: "USER",
@@ -139,7 +146,7 @@ export async function POST(request: NextRequest) {
         paid: true,
         invoice: toJsonSafe(result.invoice),
         movement: toJsonSafe(result.movement),
-        remainingBalanceCents: Number(balanceCents - invoice.totalCents),
+        remainingBalanceCents: Number(result.balanceCents - invoice.totalCents),
       });
     }
 
